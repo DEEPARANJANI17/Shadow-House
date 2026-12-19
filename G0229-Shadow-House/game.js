@@ -222,7 +222,10 @@ btnRestart.addEventListener("click", () => {
 });
 
 btnAction.addEventListener("click", () => {
-  if (state === "start") {
+  if (state === "paused") {
+    state = "playing";
+    overlay.classList.add("hidden");
+  } else if (state === "start") {
     currentLevelIndex = 0;
     score = 0;
     lives = 3;
