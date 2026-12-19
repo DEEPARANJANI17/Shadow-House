@@ -410,9 +410,13 @@ function update(dt) {
       invulnTimer = 1.5;
       if (lives <= 0) {
         state = "game_over";
+        if (score > bestScore) {
+          bestScore = score;
+          localStorage.setItem("shadowHouseBestScore", String(bestScore));
+        }
         showOverlay(
           "Caught by a Shadow!",
-          `Final Score: ${score}`,
+          `Final Score: ${score} (Best: ${bestScore})`,
           "The shadow ghosts got you. Click below to restart from Level 1.",
           "Try Again"
         );
