@@ -185,9 +185,13 @@ let walls = [];
 const keys = {};
 
 window.addEventListener("keydown", (e) => {
-  keys[e.key.toLowerCase()] = true;
-  if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(e.key.toLowerCase())) {
+  const key = e.key.toLowerCase();
+  keys[key] = true;
+  if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
     e.preventDefault();
+  }
+  if ((key === "enter" || key === " ") && state !== "playing") {
+    btnAction.click();
   }
 });
 
