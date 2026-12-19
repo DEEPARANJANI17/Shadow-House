@@ -76,6 +76,10 @@ body {
   font-weight: 700;
 }
 
+.stat span.low-time {
+  color: #f87171;
+}
+
 .btn-restart {
   background: #334155;
   color: #f8fafc;
