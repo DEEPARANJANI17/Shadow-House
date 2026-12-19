@@ -443,6 +443,7 @@ function updateHUD() {
   const activeCount = lamps.filter((l) => l.charge > 20).length;
   hudLevel.textContent = `${currentLevelIndex + 1} / ${LEVELS.length}`;
   hudLights.textContent = `${activeCount} / ${lamps.length}`;
+  hudLights.style.color = activeCount === lamps.length ? "#4ade80" : "#fde68a";
   hudTime.textContent = `${Math.ceil(timeLeft)}s`;
   hudTime.classList.toggle("low-time", state === "playing" && timeLeft <= 8);
   hudLives.textContent = `${lives}`;
