@@ -308,9 +308,13 @@ function update(dt) {
       score += 100 * (currentLevelIndex + 1);
       if (currentLevelIndex + 1 >= LEVELS.length) {
         state = "game_win";
+        if (score > bestScore) {
+          bestScore = score;
+          localStorage.setItem("shadowHouseBestScore", String(bestScore));
+        }
         showOverlay(
           "You Beat Shadow House!",
-          `Final Score: ${score}`,
+          `Final Score: ${score} (Best: ${bestScore})`,
           "Amazing job! You kept all the lights active through all 6 haunted rooms.",
           "Play Again"
         );
