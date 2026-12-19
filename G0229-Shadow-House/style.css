@@ -176,6 +176,12 @@ canvas {
   transform: translateY(-1px);
 }
 
+.btn-primary:focus-visible,
+.btn-restart:focus-visible {
+  outline: 2px solid #fde68a;
+  outline-offset: 2px;
+}
+
 .controls-hint {
   display: flex;
   justify-content: center;
