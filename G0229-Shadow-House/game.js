@@ -330,9 +330,13 @@ function update(dt) {
       }
     } else {
       state = "game_over";
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem("shadowHouseBestScore", String(bestScore));
+      }
       showOverlay(
         "The Lights Went Out!",
-        `Score: ${score}`,
+        `Score: ${score} (Best: ${bestScore})`,
         "Time ran out before all lamps were lit. Try again!",
         "Try Again"
       );
