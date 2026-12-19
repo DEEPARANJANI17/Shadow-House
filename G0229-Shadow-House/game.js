@@ -531,6 +531,15 @@ function draw() {
   ctx.fillStyle = "#fde68a";
   ctx.font = "bold 13px system-ui, sans-serif";
   ctx.fillText(LEVELS[currentLevelIndex].name, 22, 33);
+
+  // Wall shift warning
+  if (LEVELS[currentLevelIndex].shiftInterval > 0 && shiftTimer <= 1.2 && state === "playing") {
+    ctx.fillStyle = "rgba(239, 68, 68, 0.85)";
+    ctx.fillRect(W - 190, 14, 176, 28);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 12px system-ui, sans-serif";
+    ctx.fillText("Walls shifting soon!", W - 176, 32);
+  }
 }
 
 let lastTime = performance.now();
