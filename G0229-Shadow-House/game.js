@@ -172,6 +172,7 @@ const LEVELS = [
 let state = "start"; // start, playing, level_win, game_win, game_over
 let currentLevelIndex = 0;
 let score = 0;
+let bestScore = Number(localStorage.getItem("shadowHouseBestScore") || 0);
 let lives = 3;
 let timeLeft = 0;
 let shiftTimer = 0;
