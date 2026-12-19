@@ -193,6 +193,9 @@ window.addEventListener("keydown", (e) => {
   if ((key === "enter" || key === " ") && state !== "playing") {
     btnAction.click();
   }
+  if (key === "r" && state === "playing") {
+    btnRestart.click();
+  }
 });
 
 window.addEventListener("keyup", (e) => {
