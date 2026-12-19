@@ -197,6 +197,15 @@ window.addEventListener("keydown", (e) => {
   if (key === "r" && state === "playing") {
     btnRestart.click();
   }
+  if (key === "p" && (state === "playing" || state === "paused")) {
+    if (state === "playing") {
+      state = "paused";
+      showOverlay("Game Paused", "Take a breath!", "Press P or click Resume to keep playing.", "Resume");
+    } else {
+      state = "playing";
+      overlay.classList.add("hidden");
+    }
+  }
 });
 
 window.addEventListener("keyup", (e) => {
