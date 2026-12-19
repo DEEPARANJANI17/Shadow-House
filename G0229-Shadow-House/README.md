@@ -11,6 +11,12 @@
 4. Avoid **Shadow Ghosts** and watch out for **shifting walls** starting in Level 2.
 5. Keep all lamps active until the countdown timer finishes to clear each of the 6 levels!
 
+## Controls
+- **WASD / Arrow Keys**: Move
+- **P**: Pause / Resume
+- **R**: Restart Level
+- **Enter / Space**: Start or Advance
+
 ## Levels
 1. **Level 1: The Front Hall** — Low-hazard room with 3 lamps.
 2. **Level 2: Shifting Parlor** — Walls shift every 5 seconds with 4 lamps.
