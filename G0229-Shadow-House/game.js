@@ -419,6 +419,7 @@ function updateHUD() {
   hudLevel.textContent = `${currentLevelIndex + 1} / ${LEVELS.length}`;
   hudLights.textContent = `${activeCount} / ${lamps.length}`;
   hudTime.textContent = `${Math.ceil(timeLeft)}s`;
+  hudTime.classList.toggle("low-time", state === "playing" && timeLeft <= 8);
   hudLives.textContent = `${lives}`;
   hudScore.textContent = `${score}`;
 }
