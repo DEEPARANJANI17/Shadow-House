@@ -162,11 +162,17 @@ class ShadowHouseGame {
     ctx.textAlign = "center";
     ctx.fillStyle = "#4ec970";
     ctx.font = 'bold 42px "Courier New", Courier, monospace';
-    ctx.fillText(`LEVEL ${this.currentLevel} COMPLETED`, width / 2, height / 2 - 16);
-
-    ctx.fillStyle = "#cfd4dc";
-    ctx.font = '18px "Courier New", Courier, monospace';
-    ctx.fillText("Preparing transition to Level 2...", width / 2, height / 2 + 24);
+    if (this.currentLevel < 2) {
+      ctx.fillText(`LEVEL ${this.currentLevel} COMPLETED`, width / 2, height / 2 - 16);
+      ctx.fillStyle = "#cfd4dc";
+      ctx.font = '18px "Courier New", Courier, monospace';
+      ctx.fillText("Press SPACE or ENTER for Level 2", width / 2, height / 2 + 24);
+    } else {
+      ctx.fillText("YOU ESCAPED!", width / 2, height / 2 - 16);
+      ctx.fillStyle = "#cfd4dc";
+      ctx.font = '18px "Courier New", Courier, monospace';
+      ctx.fillText("All levels completed.", width / 2, height / 2 + 24);
+    }
     ctx.restore();
   }
 
@@ -200,24 +206,104 @@ class HauntedHouseEnvironment {
     this.furniture = [];
     this.switches = [];
     this.rechargeStations = [];
+    this.movingObstacles = [];
+    this.shiftTimer = 0;
+    this.shiftInterval = 7;
+    this.shiftWarningDuration = 2;
     this.exit = null;
   }
 
   init() {
-    this.buildLevel();
+    this.buildLevel(1);
   }
 
-  buildLevel() {
+  buildLevel(level = 1) {
     const wallThickness = 20;
-
-    // Outer walls (960 x 600)
-    this.walls = [
+    const outerWalls = [
       { x: 0, y: 0, w: 960, h: wallThickness }, // Top
       { x: 0, y: 600 - wallThickness, w: 960, h: wallThickness }, // Bottom
       { x: 0, y: 0, w: wallThickness, h: 600 }, // Left
-      { x: 960 - wallThickness, y: 0, w: wallThickness, h: 600 }, // Right
+      { x: 960 - wallThickness, y: 0, w: wallThickness, h: 600 } // Right
+    ];
 
-      // Level 1: Simple haunted room with wide corridors and minimal obstacles
+    if (level === 2) {
+      // Level 2: Narrower corridors, more internal walls, obstacles, and 3 switches
+      this.walls = [
+        ...outerWalls,
+        { x: 180, y: 20, w: 16, h: 240 },
+        { x: 180, y: 340, w: 16, h: 240 },
+        { x: 350, y: 140, w: 16, h: 320 },
+        { x: 350, y: 140, w: 180, h: 16 },
+        { x: 610, y: 140, w: 16, h: 320 },
+        { x: 430, y: 444, w: 180, h: 16 },
+        { x: 770, y: 20, w: 16, h: 240 },
+        { x: 770, y: 340, w: 16, h: 240 }
+      ];
+
+      this.doors = [];
+
+      this.damagedFloors = [
+        { x: 250, y: 260, w: 60, h: 40, type: "broken_planks" },
+        { x: 440, y: 280, w: 85, h: 42, type: "cracked_stone" },
+        { x: 660, y: 190, w: 58, h: 38, type: "dark_stain" }
+      ];
+
+      this.furniture = [
+        { type: "bookshelf", x: 36, y: 36, w: 110, h: 28, solid: true },
+        { type: "table", x: 230, y: 100, w: 70, h: 48, solid: true },
+        { type: "crate", x: 400, y: 220, w: 42, h: 42, solid: true },
+        { type: "crate", x: 520, y: 340, w: 42, h: 42, solid: true },
+        { type: "table", x: 660, y: 470, w: 76, h: 48, solid: true },
+        { type: "bed", x: 820, y: 42, w: 100, h: 64, solid: true }
+      ];
+
+      // Three electrical switches
+      this.switches = [
+        { x: 60, y: 520, w: 16, h: 16, activated: false },
+        { x: 472, y: 200, w: 16, h: 16, activated: false },
+        { x: 890, y: 220, w: 16, h: 16, activated: false }
+      ];
+
+      // Recharge stations placed farther apart to encourage exploration
+      this.rechargeStations = [
+        { x: 90, y: 100, radius: 12, restoreAmount: 50, cooldown: 0, maxCooldown: 6, pulsePhase: 0 },
+        { x: 870, y: 510, radius: 12, restoreAmount: 50, cooldown: 0, maxCooldown: 6, pulsePhase: 1.5 }
+      ];
+
+      // Moving walls/obstacles that periodically open/close routes while keeping a valid path
+      this.shiftTimer = 0;
+      this.movingObstacles = [
+        {
+          x: 180,
+          y: 260,
+          w: 16,
+          h: 80,
+          posA: { x: 180, y: 260 },
+          posB: { x: 180, y: 180 },
+          atA: true,
+          solid: true
+        },
+        {
+          x: 770,
+          y: 180,
+          w: 16,
+          h: 80,
+          posA: { x: 770, y: 180 },
+          posB: { x: 770, y: 260 },
+          atA: true,
+          solid: true
+        }
+      ];
+
+      this.exit = { x: 440, y: 20, w: 80, h: 14 };
+      return;
+    }
+
+    this.movingObstacles = [];
+
+    // Level 1: Simple haunted room with wide corridors and minimal obstacles
+    this.walls = [
+      ...outerWalls,
       { x: 240, y: 180, w: 16, h: 240 },
       { x: 704, y: 180, w: 16, h: 240 }
     ];
@@ -260,6 +346,19 @@ class HauntedHouseEnvironment {
       }
       station.pulsePhase += dt * 3;
     }
+
+    if (this.movingObstacles.length > 0) {
+      this.shiftTimer += dt;
+      if (this.shiftTimer >= this.shiftInterval) {
+        this.shiftTimer = 0;
+        for (const obs of this.movingObstacles) {
+          obs.atA = !obs.atA;
+          const target = obs.atA ? obs.posA : obs.posB;
+          obs.x = target.x;
+          obs.y = target.y;
+        }
+      }
+    }
   }
 
   render(ctx, game) {
@@ -270,6 +369,7 @@ class HauntedHouseEnvironment {
     this.renderSwitches(ctx);
     this.renderRechargeStations(ctx);
     this.renderExit(ctx);
+    this.renderMovingObstacles(ctx, game);
     this.renderWalls(ctx);
   }
 
@@ -453,6 +553,29 @@ class HauntedHouseEnvironment {
     ctx.strokeStyle = "#1f140e";
     ctx.lineWidth = 2;
     ctx.strokeRect(this.exit.x, this.exit.y, this.exit.w, this.exit.h);
+  }
+
+  renderMovingObstacles(ctx, game) {
+    if (this.movingObstacles.length === 0) return;
+    const isWarning = this.shiftTimer >= this.shiftInterval - this.shiftWarningDuration;
+
+    for (const obs of this.movingObstacles) {
+      ctx.fillStyle = isWarning ? "#4a2525" : "#2b2b36";
+      ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+
+      ctx.strokeStyle = isWarning ? "#e05252" : "#0b0b0f";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
+    }
+
+    if (isWarning) {
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(235, 140, 50, 0.92)";
+      ctx.font = 'bold 14px "Courier New", Courier, monospace';
+      ctx.fillText("WARNING: WALLS SHIFTING SOON!", game.width / 2, game.height - 32);
+      ctx.restore();
+    }
   }
 
   renderWalls(ctx) {
@@ -651,6 +774,9 @@ class Player {
     }
     for (const door of this.environment.doors) {
       if (!door.isOpen) obstacles.push(door);
+    }
+    for (const obs of this.environment.movingObstacles) {
+      if (obs.solid) obstacles.push(obs);
     }
     return obstacles;
   }
@@ -1081,4 +1207,17 @@ window.addEventListener("DOMContentLoaded", () => {
 
   game.init();
   game.start();
+
+  // Transition from Level 1 to Level 2
+  window.addEventListener("keydown", (e) => {
+    if (game.isLevelComplete && game.currentLevel < 2 && (e.key === " " || e.key === "Enter")) {
+      game.currentLevel += 1;
+      game.isLevelComplete = false;
+      environment.buildLevel(game.currentLevel);
+      player.x = 480;
+      player.y = 540;
+      player.flashlightEnergy = player.maxFlashlightEnergy;
+      player.flashlightOn = true;
+    }
+  });
 });
