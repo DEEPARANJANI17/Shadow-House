@@ -565,13 +565,106 @@ class Player {
   }
 }
 
+/**
+ * Dynamic flashlight lighting system.
+ * Covers the haunted house with a dark overlay and carves out a smooth
+ * cone-shaped beam + subtle player aura using offscreen Canvas gradients.
+ */
+class FlashlightSystem {
+  constructor(player) {
+    this.player = player;
+    this.beamRange = 290;
+    this.beamHalfAngle = Math.PI / 5.5; // ~32 degrees each side
+    this.auraRadius = 46;
+    this.darknessAlpha = 0.94;
+
+    this.lightCanvas = document.createElement("canvas");
+    this.lightCtx = this.lightCanvas.getContext("2d");
+  }
+
+  init(game) {
+    this.lightCanvas.width = game.width;
+    this.lightCanvas.height = game.height;
+  }
+
+  render(ctx, game) {
+    const lctx = this.lightCtx;
+    const { width, height } = game;
+    const { x, y, facingAngle, flashlightEnergy } = this.player;
+
+    // 1. Fill offscreen layer with deep darkness
+    lctx.globalCompositeOperation = "source-over";
+    lctx.clearRect(0, 0, width, height);
+    lctx.fillStyle = `rgba(3, 3, 7, ${this.darknessAlpha})`;
+    lctx.fillRect(0, 0, width, height);
+
+    // 2. Carve out illuminated areas using destination-out
+    lctx.globalCompositeOperation = "destination-out";
+
+    // Subtle circular aura around the player
+    const auraGrad = lctx.createRadialGradient(x, y, 6, x, y, this.auraRadius);
+    auraGrad.addColorStop(0, "rgba(255, 255, 255, 0.9)");
+    auraGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+    lctx.fillStyle = auraGrad;
+    lctx.beginPath();
+    lctx.arc(x, y, this.auraRadius, 0, Math.PI * 2);
+    lctx.fill();
+
+    // Cone-shaped flashlight beam in front of the player
+    if (flashlightEnergy > 0) {
+      const coneGrad = lctx.createRadialGradient(x, y, 10, x, y, this.beamRange);
+      coneGrad.addColorStop(0, "rgba(255, 255, 255, 1)");
+      coneGrad.addColorStop(0.55, "rgba(255, 255, 255, 0.65)");
+      coneGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+
+      lctx.fillStyle = coneGrad;
+      lctx.beginPath();
+      lctx.moveTo(x, y);
+      lctx.arc(
+        x,
+        y,
+        this.beamRange,
+        facingAngle - this.beamHalfAngle,
+        facingAngle + this.beamHalfAngle
+      );
+      lctx.closePath();
+      lctx.fill();
+    }
+
+    // 3. Composite darkness overlay onto the main canvas
+    ctx.drawImage(this.lightCanvas, 0, 0);
+
+    // 4. Optional subtle warm tint inside the flashlight cone
+    if (flashlightEnergy > 0) {
+      const tintGrad = ctx.createRadialGradient(x, y, 10, x, y, this.beamRange);
+      tintGrad.addColorStop(0, "rgba(255, 240, 200, 0.12)");
+      tintGrad.addColorStop(1, "rgba(255, 240, 200, 0)");
+
+      ctx.fillStyle = tintGrad;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.arc(
+        x,
+        y,
+        this.beamRange,
+        facingAngle - this.beamHalfAngle,
+        facingAngle + this.beamHalfAngle
+      );
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+}
+
 window.addEventListener("DOMContentLoaded", () => {
   const game = new ShadowHouseGame("gameCanvas");
   const environment = new HauntedHouseEnvironment();
   const player = new Player(480, 540, environment);
+  const flashlight = new FlashlightSystem(player);
 
   game.registerSystem(environment);
   game.registerSystem(player);
+  game.registerSystem(flashlight);
 
   game.init();
   game.start();
