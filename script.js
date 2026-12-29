@@ -20,6 +20,7 @@ class ShadowHouseGame {
     this.gameOverReason = "";
     this.isLevelComplete = false;
     this.currentLevel = 1;
+    this.level2TimeRemaining = 90;
 
     // Registry for modular game systems (e.g., input, player, map, lighting)
     this.systems = [];
@@ -90,6 +91,15 @@ class ShadowHouseGame {
 
   update(dt) {
     if (this.isGameOver || this.isLevelComplete) return;
+
+    // Level 2 countdown timer using elapsed time
+    if (this.currentLevel === 2) {
+      this.level2TimeRemaining = Math.max(0, this.level2TimeRemaining - dt);
+      if (this.level2TimeRemaining <= 0) {
+        this.triggerGameOver("Time's up! You were trapped in the house.");
+        return;
+      }
+    }
     // Update ambient atmosphere
     for (const p of this.ambientParticles) {
       p.x += p.vx * dt;
@@ -147,11 +157,36 @@ class ShadowHouseGame {
       }
     }
 
+    if (this.currentLevel === 2) {
+      this.renderLevel2Timer(ctx, width);
+    }
+
     if (this.isGameOver) {
       this.renderGameOver(ctx, width, height);
     } else if (this.isLevelComplete) {
       this.renderLevelComplete(ctx, width, height);
     }
+  }
+
+  renderLevel2Timer(ctx, width) {
+    const totalSeconds = Math.ceil(this.level2TimeRemaining);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    const formatted = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    const isLow = this.level2TimeRemaining < 15;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(10, 10, 14, 0.78)";
+    ctx.fillRect(width - 158, 28, 130, 32);
+    ctx.strokeStyle = isLow ? "#e05252" : "rgba(180, 180, 195, 0.25)";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(width - 158, 28, 130, 32);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = isLow ? "#e05252" : "#cfd4dc";
+    ctx.font = 'bold 16px "Courier New", Courier, monospace';
+    ctx.fillText(`TIME ${formatted}`, width - 93, 49);
+    ctx.restore();
   }
 
   renderLevelComplete(ctx, width, height) {
@@ -1213,6 +1248,7 @@ window.addEventListener("DOMContentLoaded", () => {
     if (game.isLevelComplete && game.currentLevel < 2 && (e.key === " " || e.key === "Enter")) {
       game.currentLevel += 1;
       game.isLevelComplete = false;
+      game.level2TimeRemaining = 90;
       environment.buildLevel(game.currentLevel);
       player.x = 480;
       player.y = 540;
