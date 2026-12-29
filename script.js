@@ -174,6 +174,7 @@ class HauntedHouseEnvironment {
     this.doors = [];
     this.damagedFloors = [];
     this.furniture = [];
+    this.switches = [];
   }
 
   init() {
@@ -256,6 +257,14 @@ class HauntedHouseEnvironment {
       // Central corridor debris
       { type: "crate", x: 455, y: 50, w: 40, h: 40, solid: true }
     ];
+
+    // Electrical switches placed in each room
+    this.switches = [
+      { x: 42, y: 168, w: 16, h: 16, activated: false }, // Study
+      { x: 896, y: 168, w: 16, h: 16, activated: false }, // Bedroom
+      { x: 42, y: 400, w: 16, h: 16, activated: false }, // Living Room
+      { x: 896, y: 400, w: 16, h: 16, activated: false } // Dining / Storage
+    ];
   }
 
   render(ctx, game) {
@@ -263,6 +272,7 @@ class HauntedHouseEnvironment {
     this.renderDamagedFloors(ctx);
     this.renderFurniture(ctx);
     this.renderDoors(ctx);
+    this.renderSwitches(ctx);
     this.renderWalls(ctx);
   }
 
@@ -384,6 +394,22 @@ class HauntedHouseEnvironment {
     }
   }
 
+  renderSwitches(ctx) {
+    for (const sw of this.switches) {
+      // Switch box
+      ctx.fillStyle = sw.activated ? "#3a404a" : "#25252e";
+      ctx.fillRect(sw.x, sw.y, sw.w, sw.h);
+
+      ctx.strokeStyle = "#0e0e12";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(sw.x, sw.y, sw.w, sw.h);
+
+      // Indicator LED
+      ctx.fillStyle = sw.activated ? "#4ec970" : "#b83232";
+      ctx.fillRect(sw.x + 5, sw.y + 5, 6, 6);
+    }
+  }
+
   renderWalls(ctx) {
     for (const wall of this.walls) {
       ctx.fillStyle = "#1e1e26";
@@ -437,6 +463,8 @@ class Player {
         if (this.flashlightEnergy > 0) {
           this.flashlightOn = !this.flashlightOn;
         }
+      } else if (key === "e" && !e.repeat) {
+        this.tryActivateSwitch();
       }
     });
 
@@ -506,6 +534,26 @@ class Player {
       this.flashlightOn = false;
       game.triggerGameOver("Flashlight battery depleted.");
     }
+  }
+
+  tryActivateSwitch() {
+    const sw = this.getNearbySwitch();
+    if (sw && !sw.activated) {
+      sw.activated = true;
+    }
+  }
+
+  getNearbySwitch(maxDist = 42) {
+    if (!this.environment) return null;
+    for (const sw of this.environment.switches) {
+      if (sw.activated) continue;
+      const cx = sw.x + sw.w / 2;
+      const cy = sw.y + sw.h / 2;
+      if (Math.hypot(this.x - cx, this.y - cy) <= maxDist) {
+        return sw;
+      }
+    }
+    return null;
   }
 
   getSolidObstacles() {
@@ -598,13 +646,16 @@ class Player {
 
     ctx.restore();
 
-    // Basic control instructions & flashlight status
+    // Basic control instructions, flashlight status, and activated switches count
+    const switches = this.environment ? this.environment.switches : [];
+    const activatedCount = switches.filter((s) => s.activated).length;
+
     ctx.save();
     ctx.fillStyle = "rgba(10, 10, 14, 0.72)";
-    ctx.fillRect(28, 28, 270, 50);
+    ctx.fillRect(28, 28, 270, 70);
     ctx.strokeStyle = "rgba(180, 180, 195, 0.2)";
     ctx.lineWidth = 1;
-    ctx.strokeRect(28, 28, 270, 50);
+    ctx.strokeRect(28, 28, 270, 70);
 
     ctx.fillStyle = "#cfd4dc";
     ctx.font = '13px "Courier New", Courier, monospace';
@@ -614,6 +665,12 @@ class Player {
       38,
       66
     );
+    ctx.fillText(`Switches: ${activatedCount} / ${switches.length}`, 38, 86);
+
+    if (this.getNearbySwitch()) {
+      ctx.fillStyle = "#4ec970";
+      ctx.fillText("[E] Activate Switch", 38, 114);
+    }
     ctx.restore();
   }
 }
