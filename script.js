@@ -374,11 +374,12 @@ class HauntedHouseEnvironment {
  * and walking animation state.
  */
 class Player {
-  constructor(x = 480, y = 540) {
+  constructor(x = 480, y = 540, environment = null) {
     this.x = x;
     this.y = y;
     this.size = 24;
     this.radius = this.size / 2;
+    this.environment = environment;
 
     this.speed = 150;
     this.facingAngle = -Math.PI / 2; // Facing up into the haunted house
@@ -429,12 +430,23 @@ class Player {
       const nx = dx / length;
       const ny = dy / length;
 
-      this.x += nx * this.speed * dt;
-      this.y += ny * this.speed * dt;
+      // Move and resolve horizontal collisions first
+      const nextX = Math.max(
+        this.radius,
+        Math.min(game.width - this.radius, this.x + nx * this.speed * dt)
+      );
+      if (!this.collidesAt(nextX, this.y)) {
+        this.x = nextX;
+      }
 
-      // Clamp to canvas boundaries
-      this.x = Math.max(this.radius, Math.min(game.width - this.radius, this.x));
-      this.y = Math.max(this.radius, Math.min(game.height - this.radius, this.y));
+      // Move and resolve vertical collisions separately for smooth wall sliding
+      const nextY = Math.max(
+        this.radius,
+        Math.min(game.height - this.radius, this.y + ny * this.speed * dt)
+      );
+      if (!this.collidesAt(this.x, nextY)) {
+        this.y = nextY;
+      }
 
       this.facingAngle = Math.atan2(ny, nx);
       this.isMoving = true;
@@ -446,6 +458,39 @@ class Player {
 
     this.facingVector.x = Math.cos(this.facingAngle);
     this.facingVector.y = Math.sin(this.facingAngle);
+  }
+
+  getSolidObstacles() {
+    if (!this.environment) return [];
+    const obstacles = [...this.environment.walls];
+    for (const item of this.environment.furniture) {
+      if (item.solid) obstacles.push(item);
+    }
+    for (const door of this.environment.doors) {
+      if (!door.isOpen) obstacles.push(door);
+    }
+    return obstacles;
+  }
+
+  collidesAt(cx, cy) {
+    const playerBox = {
+      x: cx - this.radius,
+      y: cy - this.radius,
+      w: this.size,
+      h: this.size
+    };
+
+    for (const obs of this.getSolidObstacles()) {
+      if (
+        playerBox.x < obs.x + obs.w &&
+        playerBox.x + playerBox.w > obs.x &&
+        playerBox.y < obs.y + obs.h &&
+        playerBox.y + playerBox.h > obs.y
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   render(ctx) {
@@ -523,7 +568,7 @@ class Player {
 window.addEventListener("DOMContentLoaded", () => {
   const game = new ShadowHouseGame("gameCanvas");
   const environment = new HauntedHouseEnvironment();
-  const player = new Player(480, 540);
+  const player = new Player(480, 540, environment);
 
   game.registerSystem(environment);
   game.registerSystem(player);
