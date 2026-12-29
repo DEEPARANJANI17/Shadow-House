@@ -779,6 +779,11 @@ class FlashlightSystem {
     this.auraRadius = 46;
     this.darknessAlpha = 0.94;
 
+    this.currentBrightness = 1;
+    this.currentDarknessAlpha = 0.94;
+    this.flickerMultiplier = 1;
+    this.flickerTimer = 0;
+
     this.lightCanvas = document.createElement("canvas");
     this.lightCtx = this.lightCanvas.getContext("2d");
   }
@@ -788,16 +793,47 @@ class FlashlightSystem {
     this.lightCanvas.height = game.height;
   }
 
+  update(dt) {
+    const { flashlightEnergy, maxFlashlightEnergy, flashlightOn } = this.player;
+    const energyRatio = Math.max(0, Math.min(1, flashlightEnergy / maxFlashlightEnergy));
+
+    // Smoothly transition brightness and darkness levels
+    const targetBrightness = flashlightOn ? 0.25 + 0.75 * energyRatio : 0;
+    const targetDarkness = flashlightEnergy < 15 ? 0.985 : 0.94;
+    const lerpFactor = Math.min(1, dt * 6);
+
+    this.currentBrightness += (targetBrightness - this.currentBrightness) * lerpFactor;
+    this.currentDarknessAlpha += (targetDarkness - this.currentDarknessAlpha) * lerpFactor;
+
+    // Occasional flicker when energy falls below 30%
+    if (flashlightOn && flashlightEnergy > 0 && flashlightEnergy < 30) {
+      this.flickerTimer -= dt;
+      if (this.flickerTimer <= 0) {
+        if (Math.random() < 0.35) {
+          this.flickerMultiplier = 0.2 + Math.random() * 0.4;
+          this.flickerTimer = 0.06 + Math.random() * 0.08;
+        } else {
+          this.flickerMultiplier = 1;
+          this.flickerTimer = 0.25 + Math.random() * 0.6;
+        }
+      }
+    } else {
+      this.flickerMultiplier = 1;
+      this.flickerTimer = 0;
+    }
+  }
+
   render(ctx, game) {
     const lctx = this.lightCtx;
     const { width, height } = game;
     const { x, y, facingAngle, flashlightEnergy, flashlightOn } = this.player;
     const isLightActive = flashlightOn && flashlightEnergy > 0;
+    const effectiveBrightness = Math.max(0, Math.min(1, this.currentBrightness * this.flickerMultiplier));
 
     // 1. Fill offscreen layer with deep darkness
     lctx.globalCompositeOperation = "source-over";
     lctx.clearRect(0, 0, width, height);
-    lctx.fillStyle = `rgba(3, 3, 7, ${this.darknessAlpha})`;
+    lctx.fillStyle = `rgba(3, 3, 7, ${this.currentDarknessAlpha})`;
     lctx.fillRect(0, 0, width, height);
 
     // 2. Carve out illuminated areas using destination-out
@@ -813,10 +849,11 @@ class FlashlightSystem {
     lctx.fill();
 
     // Cone-shaped flashlight beam in front of the player
-    if (isLightActive) {
-      const coneGrad = lctx.createRadialGradient(x, y, 10, x, y, this.beamRange);
-      coneGrad.addColorStop(0, "rgba(255, 255, 255, 1)");
-      coneGrad.addColorStop(0.55, "rgba(255, 255, 255, 0.65)");
+    if (isLightActive && effectiveBrightness > 0.01) {
+      const dynamicRange = this.beamRange * (0.65 + 0.35 * effectiveBrightness);
+      const coneGrad = lctx.createRadialGradient(x, y, 10, x, y, dynamicRange);
+      coneGrad.addColorStop(0, `rgba(255, 255, 255, ${effectiveBrightness})`);
+      coneGrad.addColorStop(0.55, `rgba(255, 255, 255, ${0.65 * effectiveBrightness})`);
       coneGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
 
       lctx.fillStyle = coneGrad;
@@ -825,7 +862,7 @@ class FlashlightSystem {
       lctx.arc(
         x,
         y,
-        this.beamRange,
+        dynamicRange,
         facingAngle - this.beamHalfAngle,
         facingAngle + this.beamHalfAngle
       );
@@ -837,9 +874,10 @@ class FlashlightSystem {
     ctx.drawImage(this.lightCanvas, 0, 0);
 
     // 4. Optional subtle warm tint inside the flashlight cone
-    if (isLightActive) {
-      const tintGrad = ctx.createRadialGradient(x, y, 10, x, y, this.beamRange);
-      tintGrad.addColorStop(0, "rgba(255, 240, 200, 0.12)");
+    if (isLightActive && effectiveBrightness > 0.01) {
+      const dynamicRange = this.beamRange * (0.65 + 0.35 * effectiveBrightness);
+      const tintGrad = ctx.createRadialGradient(x, y, 10, x, y, dynamicRange);
+      tintGrad.addColorStop(0, `rgba(255, 240, 200, ${0.12 * effectiveBrightness})`);
       tintGrad.addColorStop(1, "rgba(255, 240, 200, 0)");
 
       ctx.fillStyle = tintGrad;
@@ -848,12 +886,36 @@ class FlashlightSystem {
       ctx.arc(
         x,
         y,
-        this.beamRange,
+        dynamicRange,
         facingAngle - this.beamHalfAngle,
         facingAngle + this.beamHalfAngle
       );
       ctx.closePath();
       ctx.fill();
+    }
+
+    // 5. Subtle screen edge darkness
+    const edgeVignette = ctx.createRadialGradient(
+      width / 2,
+      height / 2,
+      height * 0.35,
+      width / 2,
+      height / 2,
+      width * 0.7
+    );
+    edgeVignette.addColorStop(0, "rgba(0, 0, 0, 0)");
+    edgeVignette.addColorStop(1, "rgba(0, 0, 0, 0.55)");
+    ctx.fillStyle = edgeVignette;
+    ctx.fillRect(0, 0, width, height);
+
+    // 6. Critical low battery warning message
+    if (flashlightEnergy > 0 && flashlightEnergy < 15) {
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(220, 50, 50, 0.92)";
+      ctx.font = 'bold 16px "Courier New", Courier, monospace';
+      ctx.fillText("WARNING: FLASHLIGHT BATTERY CRITICALLY LOW!", width / 2, 36);
+      ctx.restore();
     }
   }
 }
