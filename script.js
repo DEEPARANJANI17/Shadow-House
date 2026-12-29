@@ -18,6 +18,8 @@ class ShadowHouseGame {
     this.isRunning = false;
     this.isGameOver = false;
     this.gameOverReason = "";
+    this.isLevelComplete = false;
+    this.currentLevel = 1;
 
     // Registry for modular game systems (e.g., input, player, map, lighting)
     this.systems = [];
@@ -82,8 +84,12 @@ class ShadowHouseGame {
     this.gameOverReason = reason;
   }
 
+  completeLevel() {
+    this.isLevelComplete = true;
+  }
+
   update(dt) {
-    if (this.isGameOver) return;
+    if (this.isGameOver || this.isLevelComplete) return;
     // Update ambient atmosphere
     for (const p of this.ambientParticles) {
       p.x += p.vx * dt;
@@ -143,7 +149,25 @@ class ShadowHouseGame {
 
     if (this.isGameOver) {
       this.renderGameOver(ctx, width, height);
+    } else if (this.isLevelComplete) {
+      this.renderLevelComplete(ctx, width, height);
     }
+  }
+
+  renderLevelComplete(ctx, width, height) {
+    ctx.save();
+    ctx.fillStyle = "rgba(0, 0, 0, 0.82)";
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#4ec970";
+    ctx.font = 'bold 42px "Courier New", Courier, monospace';
+    ctx.fillText(`LEVEL ${this.currentLevel} COMPLETED`, width / 2, height / 2 - 16);
+
+    ctx.fillStyle = "#cfd4dc";
+    ctx.font = '18px "Courier New", Courier, monospace';
+    ctx.fillText("Preparing transition to Level 2...", width / 2, height / 2 + 24);
+    ctx.restore();
   }
 
   renderGameOver(ctx, width, height) {
@@ -557,6 +581,21 @@ class Player {
       this.flashlightOn = false;
       game.triggerGameOver("Flashlight battery depleted.");
     }
+
+    // Check if player reached the unlocked exit
+    if (this.environment && this.environment.exit) {
+      const allActivated = this.environment.switches.every((s) => s.activated);
+      const ex = this.environment.exit;
+      if (
+        allActivated &&
+        this.x + this.radius > ex.x &&
+        this.x - this.radius < ex.x + ex.w &&
+        this.y + this.radius > ex.y &&
+        this.y - this.radius < ex.y + ex.h
+      ) {
+        game.completeLevel();
+      }
+    }
   }
 
   tryActivateSwitch() {
@@ -713,7 +752,7 @@ class Player {
       38,
       66
     );
-    ctx.fillText(`Switches: ${activatedCount} / ${switches.length}`, 38, 86);
+    ctx.fillText(`Switches:${activatedCount}/${switches.length}`, 38, 86);
 
     const nearbyStation = this.getNearbyRechargeStation();
     if (this.getNearbySwitch()) {
