@@ -368,10 +368,108 @@ class HauntedHouseEnvironment {
   }
 }
 
+/**
+ * Top-down 2D human player character.
+ * Stores position, size, speed, facing direction, flashlight energy,
+ * and walking animation state.
+ */
+class Player {
+  constructor(x = 480, y = 540) {
+    this.x = x;
+    this.y = y;
+    this.size = 24;
+    this.radius = this.size / 2;
+
+    this.speed = 150;
+    this.facingAngle = -Math.PI / 2; // Facing up into the haunted house
+    this.facingVector = { x: 0, y: -1 };
+
+    this.flashlightEnergy = 100;
+    this.maxFlashlightEnergy = 100;
+
+    // Walking animation state
+    this.isMoving = false;
+    this.walkCycle = 0;
+    this.walkSpeed = 10;
+  }
+
+  update(dt) {
+    if (this.isMoving) {
+      this.walkCycle += dt * this.walkSpeed;
+    } else {
+      this.walkCycle = 0;
+    }
+
+    this.facingVector.x = Math.cos(this.facingAngle);
+    this.facingVector.y = Math.sin(this.facingAngle);
+  }
+
+  render(ctx) {
+    const swing = this.isMoving ? Math.sin(this.walkCycle) * 3 : 0;
+
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.facingAngle);
+
+    // Subtle visibility halo against the dark floor
+    ctx.fillStyle = "rgba(220, 230, 245, 0.14)";
+    ctx.beginPath();
+    ctx.arc(0, 0, this.radius + 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Feet / legs (animated with walkCycle)
+    ctx.fillStyle = "#2b303a";
+    ctx.beginPath();
+    ctx.arc(swing, -5, 4, 0, Math.PI * 2);
+    ctx.arc(-swing, 5, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Shoulders / torso
+    ctx.fillStyle = "#4f6d7a";
+    ctx.strokeStyle = "#d8e2e8";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 8, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Arms
+    ctx.fillStyle = "#4f6d7a";
+    ctx.beginPath();
+    ctx.arc(5 - swing * 0.5, -10, 3.5, 0, Math.PI * 2);
+    ctx.arc(6 + swing * 0.5, 10, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Small flashlight held in right hand
+    ctx.fillStyle = "#9aa5b1";
+    ctx.fillRect(8 + swing * 0.5, 8.5, 7, 3);
+
+    // Head
+    ctx.fillStyle = "#e0c3a3";
+    ctx.strokeStyle = "#1b1d24";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(1, 0, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Hair (back of head)
+    ctx.fillStyle = "#2a1d17";
+    ctx.beginPath();
+    ctx.arc(-1, 0, 6, Math.PI * 0.55, Math.PI * 1.45);
+    ctx.fill();
+
+    ctx.restore();
+  }
+}
+
 window.addEventListener("DOMContentLoaded", () => {
   const game = new ShadowHouseGame("gameCanvas");
   const environment = new HauntedHouseEnvironment();
+  const player = new Player(480, 540);
+
   game.registerSystem(environment);
+  game.registerSystem(player);
 
   game.init();
   game.start();
