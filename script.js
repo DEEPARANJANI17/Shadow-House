@@ -175,6 +175,7 @@ class HauntedHouseEnvironment {
     this.damagedFloors = [];
     this.furniture = [];
     this.switches = [];
+    this.rechargeStations = [];
   }
 
   init() {
@@ -265,6 +266,21 @@ class HauntedHouseEnvironment {
       { x: 42, y: 400, w: 16, h: 16, activated: false }, // Living Room
       { x: 896, y: 400, w: 16, h: 16, activated: false } // Dining / Storage
     ];
+
+    // Glowing recharge stations for flashlight energy
+    this.rechargeStations = [
+      { x: 480, y: 310, radius: 12, restoreAmount: 40, cooldown: 0, maxCooldown: 6, pulsePhase: 0 },
+      { x: 356, y: 120, radius: 12, restoreAmount: 40, cooldown: 0, maxCooldown: 6, pulsePhase: 1.5 }
+    ];
+  }
+
+  update(dt) {
+    for (const station of this.rechargeStations) {
+      if (station.cooldown > 0) {
+        station.cooldown = Math.max(0, station.cooldown - dt);
+      }
+      station.pulsePhase += dt * 3;
+    }
   }
 
   render(ctx, game) {
@@ -273,6 +289,7 @@ class HauntedHouseEnvironment {
     this.renderFurniture(ctx);
     this.renderDoors(ctx);
     this.renderSwitches(ctx);
+    this.renderRechargeStations(ctx);
     this.renderWalls(ctx);
   }
 
@@ -410,6 +427,44 @@ class HauntedHouseEnvironment {
     }
   }
 
+  renderRechargeStations(ctx) {
+    for (const station of this.rechargeStations) {
+      const isReady = station.cooldown <= 0;
+      const pulse = isReady ? 0.5 + 0.5 * Math.sin(station.pulsePhase) : 0;
+
+      // Outer glow
+      const glowRadius = station.radius + (isReady ? 10 + pulse * 5 : 4);
+      const grad = ctx.createRadialGradient(
+        station.x,
+        station.y,
+        2,
+        station.x,
+        station.y,
+        glowRadius
+      );
+      if (isReady) {
+        grad.addColorStop(0, "rgba(80, 220, 255, 0.75)");
+        grad.addColorStop(1, "rgba(80, 220, 255, 0)");
+      } else {
+        grad.addColorStop(0, "rgba(90, 110, 130, 0.35)");
+        grad.addColorStop(1, "rgba(90, 110, 130, 0)");
+      }
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(station.x, station.y, glowRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Station core
+      ctx.fillStyle = isReady ? "#38bdf8" : "#3a414d";
+      ctx.strokeStyle = "#0e1218";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(station.x, station.y, station.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
   renderWalls(ctx) {
     for (const wall of this.walls) {
       ctx.fillStyle = "#1e1e26";
@@ -464,7 +519,9 @@ class Player {
           this.flashlightOn = !this.flashlightOn;
         }
       } else if (key === "e" && !e.repeat) {
-        this.tryActivateSwitch();
+        if (!this.tryActivateSwitch()) {
+          this.tryRechargeFlashlight();
+        }
       }
     });
 
@@ -540,7 +597,32 @@ class Player {
     const sw = this.getNearbySwitch();
     if (sw && !sw.activated) {
       sw.activated = true;
+      return true;
     }
+    return false;
+  }
+
+  tryRechargeFlashlight() {
+    const station = this.getNearbyRechargeStation();
+    if (station && station.cooldown <= 0 && this.flashlightEnergy < this.maxFlashlightEnergy) {
+      this.flashlightEnergy = Math.min(
+        this.maxFlashlightEnergy,
+        this.flashlightEnergy + station.restoreAmount
+      );
+      station.cooldown = station.maxCooldown;
+      return true;
+    }
+    return false;
+  }
+
+  getNearbyRechargeStation(maxDist = 42) {
+    if (!this.environment) return null;
+    for (const station of this.environment.rechargeStations) {
+      if (Math.hypot(this.x - station.x, this.y - station.y) <= maxDist) {
+        return station;
+      }
+    }
+    return null;
   }
 
   getNearbySwitch(maxDist = 42) {
@@ -667,9 +749,18 @@ class Player {
     );
     ctx.fillText(`Switches: ${activatedCount} / ${switches.length}`, 38, 86);
 
+    const nearbyStation = this.getNearbyRechargeStation();
     if (this.getNearbySwitch()) {
       ctx.fillStyle = "#4ec970";
       ctx.fillText("[E] Activate Switch", 38, 114);
+    } else if (nearbyStation) {
+      if (nearbyStation.cooldown > 0) {
+        ctx.fillStyle = "#9aa5b1";
+        ctx.fillText(`Recharging... (${Math.ceil(nearbyStation.cooldown)}s)`, 38, 114);
+      } else {
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillText("[E] Recharge Flashlight", 38, 114);
+      }
     }
     ctx.restore();
   }
