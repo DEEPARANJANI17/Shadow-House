@@ -391,12 +391,56 @@ class Player {
     this.isMoving = false;
     this.walkCycle = 0;
     this.walkSpeed = 10;
+
+    // Keyboard input state
+    this.keys = new Set();
   }
 
-  update(dt) {
-    if (this.isMoving) {
+  init() {
+    window.addEventListener("keydown", (e) => {
+      const key = e.key.toLowerCase();
+      if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
+        e.preventDefault();
+        this.keys.add(key);
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      this.keys.delete(e.key.toLowerCase());
+    });
+
+    window.addEventListener("blur", () => {
+      this.keys.clear();
+    });
+  }
+
+  update(dt, game) {
+    let dx = 0;
+    let dy = 0;
+
+    if (this.keys.has("w") || this.keys.has("arrowup")) dy -= 1;
+    if (this.keys.has("s") || this.keys.has("arrowdown")) dy += 1;
+    if (this.keys.has("a") || this.keys.has("arrowleft")) dx -= 1;
+    if (this.keys.has("d") || this.keys.has("arrowright")) dx += 1;
+
+    if (dx !== 0 || dy !== 0) {
+      // Normalize so diagonal movement keeps the same speed
+      const length = Math.hypot(dx, dy);
+      const nx = dx / length;
+      const ny = dy / length;
+
+      this.x += nx * this.speed * dt;
+      this.y += ny * this.speed * dt;
+
+      // Clamp to canvas boundaries
+      this.x = Math.max(this.radius, Math.min(game.width - this.radius, this.x));
+      this.y = Math.max(this.radius, Math.min(game.height - this.radius, this.y));
+
+      this.facingAngle = Math.atan2(ny, nx);
+      this.isMoving = true;
       this.walkCycle += dt * this.walkSpeed;
     } else {
+      this.isMoving = false;
       this.walkCycle = 0;
     }
 
@@ -459,6 +503,19 @@ class Player {
     ctx.arc(-1, 0, 6, Math.PI * 0.55, Math.PI * 1.45);
     ctx.fill();
 
+    ctx.restore();
+
+    // Basic control instructions
+    ctx.save();
+    ctx.fillStyle = "rgba(10, 10, 14, 0.72)";
+    ctx.fillRect(28, 28, 210, 28);
+    ctx.strokeStyle = "rgba(180, 180, 195, 0.2)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(28, 28, 210, 28);
+
+    ctx.fillStyle = "#cfd4dc";
+    ctx.font = '13px "Courier New", Courier, monospace';
+    ctx.fillText("Move: WASD / Arrow Keys", 38, 46);
     ctx.restore();
   }
 }
