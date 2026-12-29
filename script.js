@@ -176,6 +176,7 @@ class HauntedHouseEnvironment {
     this.furniture = [];
     this.switches = [];
     this.rechargeStations = [];
+    this.exit = null;
   }
 
   init() {
@@ -192,86 +193,40 @@ class HauntedHouseEnvironment {
       { x: 0, y: 0, w: wallThickness, h: 600 }, // Left
       { x: 960 - wallThickness, y: 0, w: wallThickness, h: 600 }, // Right
 
-      // Internal walls forming rooms & dark corridors
-      // Top-left room (Study)
-      { x: 20, y: 210, w: 170, h: 16 },
-      { x: 260, y: 210, w: 80, h: 16 },
-      { x: 324, y: 20, w: 16, h: 190 },
-
-      // Top-right room (Bedroom)
-      { x: 600, y: 20, w: 16, h: 130 },
-      { x: 600, y: 210, w: 120, h: 16 },
-      { x: 790, y: 210, w: 150, h: 16 },
-
-      // Bottom-left room (Living Room)
-      { x: 20, y: 360, w: 120, h: 16 },
-      { x: 210, y: 360, w: 130, h: 16 },
-      { x: 324, y: 360, w: 16, h: 220 },
-
-      // Bottom-right room (Dining / Storage)
-      { x: 600, y: 360, w: 16, h: 120 },
-      { x: 600, y: 540, w: 16, h: 40 },
-      { x: 600, y: 360, w: 150, h: 16 },
-      { x: 820, y: 360, w: 120, h: 16 }
+      // Level 1: Simple haunted room with wide corridors and minimal obstacles
+      { x: 240, y: 180, w: 16, h: 240 },
+      { x: 704, y: 180, w: 16, h: 240 }
     ];
 
-    // Wooden doors placed in room openings
-    this.doors = [
-      { x: 190, y: 212, w: 70, h: 12, orientation: "horizontal", isOpen: false, locked: false },
-      { x: 720, y: 212, w: 70, h: 12, orientation: "horizontal", isOpen: false, locked: true },
-      { x: 140, y: 362, w: 70, h: 12, orientation: "horizontal", isOpen: false, locked: false },
-      { x: 750, y: 362, w: 70, h: 12, orientation: "horizontal", isOpen: false, locked: false },
-      { x: 602, y: 480, w: 12, h: 60, orientation: "vertical", isOpen: false, locked: false }
-    ];
+    // No locked doors blocking Level 1
+    this.doors = [];
 
-    // Damaged floor patches (cracks, missing planks, dark stains)
+    // Minimal floor damage for atmosphere
     this.damagedFloors = [
-      { x: 110, y: 95, w: 58, h: 36, type: "broken_planks" },
       { x: 430, y: 270, w: 85, h: 42, type: "cracked_stone" },
-      { x: 510, y: 110, w: 48, h: 48, type: "dark_stain" },
-      { x: 210, y: 465, w: 64, h: 40, type: "broken_planks" },
-      { x: 760, y: 455, w: 70, h: 45, type: "cracked_stone" },
-      { x: 690, y: 120, w: 52, h: 38, type: "dark_stain" }
+      { x: 110, y: 260, w: 58, h: 36, type: "broken_planks" }
     ];
 
-    // Abandoned furniture (solid = true for future collision detection)
+    // Fewer obstacles so the player can learn movement easily
     this.furniture = [
-      // Study (top-left)
-      { type: "bookshelf", x: 36, y: 32, w: 120, h: 28, solid: true },
-      { type: "desk", x: 210, y: 80, w: 84, h: 48, solid: true },
-      { type: "chair", x: 238, y: 138, w: 28, h: 28, solid: true },
-
-      // Bedroom (top-right)
-      { type: "bed", x: 810, y: 42, w: 110, h: 68, solid: true },
-      { type: "cabinet", x: 632, y: 34, w: 54, h: 32, solid: true },
-
-      // Living Room (bottom-left)
-      { type: "table", x: 120, y: 450, w: 76, h: 52, solid: true },
-      { type: "chair", x: 92, y: 462, w: 24, h: 26, solid: true },
-      { type: "sofa", x: 36, y: 520, w: 115, h: 38, solid: true },
-
-      // Dining / Storage (bottom-right)
-      { type: "table", x: 720, y: 460, w: 96, h: 54, solid: true },
-      { type: "crate", x: 865, y: 515, w: 46, h: 46, solid: true },
-      { type: "crate", x: 872, y: 462, w: 38, h: 38, solid: true },
-
-      // Central corridor debris
-      { type: "crate", x: 455, y: 50, w: 40, h: 40, solid: true }
+      { type: "table", x: 100, y: 100, w: 76, h: 52, solid: true },
+      { type: "crate", x: 800, y: 440, w: 46, h: 46, solid: true }
     ];
 
-    // Electrical switches placed in each room
+    // Two electrical switches
     this.switches = [
-      { x: 42, y: 168, w: 16, h: 16, activated: false }, // Study
-      { x: 896, y: 168, w: 16, h: 16, activated: false }, // Bedroom
-      { x: 42, y: 400, w: 16, h: 16, activated: false }, // Living Room
-      { x: 896, y: 400, w: 16, h: 16, activated: false } // Dining / Storage
+      { x: 120, y: 480, w: 16, h: 16, activated: false },
+      { x: 820, y: 110, w: 16, h: 16, activated: false }
     ];
 
-    // Glowing recharge stations for flashlight energy
+    // Easily accessible recharge stations
     this.rechargeStations = [
-      { x: 480, y: 310, radius: 12, restoreAmount: 40, cooldown: 0, maxCooldown: 6, pulsePhase: 0 },
-      { x: 356, y: 120, radius: 12, restoreAmount: 40, cooldown: 0, maxCooldown: 6, pulsePhase: 1.5 }
+      { x: 480, y: 360, radius: 12, restoreAmount: 50, cooldown: 0, maxCooldown: 5, pulsePhase: 0 },
+      { x: 480, y: 160, radius: 12, restoreAmount: 50, cooldown: 0, maxCooldown: 5, pulsePhase: 1.5 }
     ];
+
+    // Exit on the opposite side of the entrance
+    this.exit = { x: 440, y: 20, w: 80, h: 14 };
   }
 
   update(dt) {
@@ -290,6 +245,7 @@ class HauntedHouseEnvironment {
     this.renderDoors(ctx);
     this.renderSwitches(ctx);
     this.renderRechargeStations(ctx);
+    this.renderExit(ctx);
     this.renderWalls(ctx);
   }
 
@@ -463,6 +419,16 @@ class HauntedHouseEnvironment {
       ctx.fill();
       ctx.stroke();
     }
+  }
+
+  renderExit(ctx) {
+    if (!this.exit) return;
+    const allActivated = this.switches.every((s) => s.activated);
+    ctx.fillStyle = allActivated ? "#2e6f40" : "#4d3324";
+    ctx.fillRect(this.exit.x, this.exit.y, this.exit.w, this.exit.h);
+    ctx.strokeStyle = "#1f140e";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(this.exit.x, this.exit.y, this.exit.w, this.exit.h);
   }
 
   renderWalls(ctx) {
