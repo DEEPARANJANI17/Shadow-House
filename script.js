@@ -21,6 +21,7 @@ class ShadowHouseGame {
     this.isLevelComplete = false;
     this.currentLevel = 1;
     this.level2TimeRemaining = 90;
+    this.score = 0;
 
     // Registry for modular game systems (e.g., input, player, map, lighting)
     this.systems = [];
@@ -85,8 +86,18 @@ class ShadowHouseGame {
     this.gameOverReason = reason;
   }
 
-  completeLevel() {
+  addScore(points) {
+    this.score += points;
+  }
+
+  completeLevel(player) {
+    if (this.isLevelComplete) return;
     this.isLevelComplete = true;
+
+    const levelBonus = 500;
+    const energyBonus = player ? Math.round(player.flashlightEnergy * 2) : 0;
+    const timeBonus = this.currentLevel === 2 ? Math.round(this.level2TimeRemaining * 5) : 0;
+    this.addScore(levelBonus + energyBonus + timeBonus);
   }
 
   update(dt) {
@@ -201,12 +212,13 @@ class ShadowHouseGame {
       ctx.fillText(`LEVEL ${this.currentLevel} COMPLETED`, width / 2, height / 2 - 16);
       ctx.fillStyle = "#cfd4dc";
       ctx.font = '18px "Courier New", Courier, monospace';
-      ctx.fillText("Press SPACE or ENTER for Level 2", width / 2, height / 2 + 24);
+      ctx.fillText(`Score: ${this.score}`, width / 2, height / 2 + 20);
+      ctx.fillText("Press SPACE or ENTER for Level 2", width / 2, height / 2 + 48);
     } else {
       ctx.fillText("YOU ESCAPED!", width / 2, height / 2 - 16);
       ctx.fillStyle = "#cfd4dc";
       ctx.font = '18px "Courier New", Courier, monospace';
-      ctx.fillText("All levels completed.", width / 2, height / 2 + 24);
+      ctx.fillText(`Final Score: ${this.score}`, width / 2, height / 2 + 24);
     }
     ctx.restore();
   }
@@ -224,6 +236,7 @@ class ShadowHouseGame {
     ctx.fillStyle = "#cfd4dc";
     ctx.font = '18px "Courier New", Courier, monospace';
     ctx.fillText(this.gameOverReason, width / 2, height / 2 + 24);
+    ctx.fillText(`Final Score: ${this.score}`, width / 2, height / 2 + 54);
     ctx.restore();
   }
 }
@@ -656,7 +669,8 @@ class Player {
     this.keys = new Set();
   }
 
-  init() {
+  init(game) {
+    this.game = game;
     window.addEventListener("keydown", (e) => {
       const key = e.key.toLowerCase();
       if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
@@ -751,7 +765,7 @@ class Player {
         this.y + this.radius > ex.y &&
         this.y - this.radius < ex.y + ex.h
       ) {
-        game.completeLevel();
+        game.completeLevel(this);
       }
     }
   }
@@ -760,6 +774,9 @@ class Player {
     const sw = this.getNearbySwitch();
     if (sw && !sw.activated) {
       sw.activated = true;
+      if (this.game) {
+        this.game.addScore(100);
+      }
       return true;
     }
     return false;
@@ -900,10 +917,10 @@ class Player {
 
     ctx.save();
     ctx.fillStyle = "rgba(10, 10, 14, 0.72)";
-    ctx.fillRect(28, 28, 270, 70);
+    ctx.fillRect(28, 28, 270, 90);
     ctx.strokeStyle = "rgba(180, 180, 195, 0.2)";
     ctx.lineWidth = 1;
-    ctx.strokeRect(28, 28, 270, 70);
+    ctx.strokeRect(28, 28, 270, 90);
 
     ctx.fillStyle = "#cfd4dc";
     ctx.font = '13px "Courier New", Courier, monospace';
@@ -914,18 +931,19 @@ class Player {
       66
     );
     ctx.fillText(`Switches:${activatedCount}/${switches.length}`, 38, 86);
+    ctx.fillText(`Score: ${this.game ? this.game.score : 0}`, 38, 106);
 
     const nearbyStation = this.getNearbyRechargeStation();
     if (this.getNearbySwitch()) {
       ctx.fillStyle = "#4ec970";
-      ctx.fillText("[E] Activate Switch", 38, 114);
+      ctx.fillText("[E] Activate Switch", 38, 134);
     } else if (nearbyStation) {
       if (nearbyStation.cooldown > 0) {
         ctx.fillStyle = "#9aa5b1";
-        ctx.fillText(`Recharging... (${Math.ceil(nearbyStation.cooldown)}s)`, 38, 114);
+        ctx.fillText(`Recharging... (${Math.ceil(nearbyStation.cooldown)}s)`, 38, 134);
       } else {
         ctx.fillStyle = "#38bdf8";
-        ctx.fillText("[E] Recharge Flashlight", 38, 114);
+        ctx.fillText("[E] Recharge Flashlight", 38, 134);
       }
     }
     ctx.restore();
