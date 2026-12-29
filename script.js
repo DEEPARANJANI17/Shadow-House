@@ -16,6 +16,8 @@ class ShadowHouseGame {
 
     this.lastTimestamp = 0;
     this.isRunning = false;
+    this.isGameOver = false;
+    this.gameOverReason = "";
 
     // Registry for modular game systems (e.g., input, player, map, lighting)
     this.systems = [];
@@ -75,7 +77,13 @@ class ShadowHouseGame {
     requestAnimationFrame((nextTimestamp) => this.loop(nextTimestamp));
   }
 
+  triggerGameOver(reason = "You were consumed by the darkness.") {
+    this.isGameOver = true;
+    this.gameOverReason = reason;
+  }
+
   update(dt) {
+    if (this.isGameOver) return;
     // Update ambient atmosphere
     for (const p of this.ambientParticles) {
       p.x += p.vx * dt;
@@ -132,6 +140,26 @@ class ShadowHouseGame {
         system.render(ctx, this);
       }
     }
+
+    if (this.isGameOver) {
+      this.renderGameOver(ctx, width, height);
+    }
+  }
+
+  renderGameOver(ctx, width, height) {
+    ctx.save();
+    ctx.fillStyle = "rgba(0, 0, 0, 0.82)";
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#b82525";
+    ctx.font = 'bold 48px "Courier New", Courier, monospace';
+    ctx.fillText("GAME OVER", width / 2, height / 2 - 16);
+
+    ctx.fillStyle = "#cfd4dc";
+    ctx.font = '18px "Courier New", Courier, monospace';
+    ctx.fillText(this.gameOverReason, width / 2, height / 2 + 24);
+    ctx.restore();
   }
 }
 
@@ -387,6 +415,8 @@ class Player {
 
     this.flashlightEnergy = 100;
     this.maxFlashlightEnergy = 100;
+    this.flashlightOn = true;
+    this.flashlightDrainRate = 4; // Energy points per second
 
     // Walking animation state
     this.isMoving = false;
@@ -403,6 +433,10 @@ class Player {
       if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
         e.preventDefault();
         this.keys.add(key);
+      } else if (key === "f" && !e.repeat) {
+        if (this.flashlightEnergy > 0) {
+          this.flashlightOn = !this.flashlightOn;
+        }
       }
     });
 
@@ -458,6 +492,20 @@ class Player {
 
     this.facingVector.x = Math.cos(this.facingAngle);
     this.facingVector.y = Math.sin(this.facingAngle);
+
+    // Drain flashlight energy while active and clamp between 0 and 100
+    if (this.flashlightOn && this.flashlightEnergy > 0) {
+      this.flashlightEnergy = Math.max(
+        0,
+        Math.min(this.maxFlashlightEnergy, this.flashlightEnergy - this.flashlightDrainRate * dt)
+      );
+    }
+
+    if (this.flashlightEnergy <= 0) {
+      this.flashlightEnergy = 0;
+      this.flashlightOn = false;
+      game.triggerGameOver("Flashlight battery depleted.");
+    }
   }
 
   getSolidObstacles() {
@@ -550,17 +598,22 @@ class Player {
 
     ctx.restore();
 
-    // Basic control instructions
+    // Basic control instructions & flashlight status
     ctx.save();
     ctx.fillStyle = "rgba(10, 10, 14, 0.72)";
-    ctx.fillRect(28, 28, 210, 28);
+    ctx.fillRect(28, 28, 270, 50);
     ctx.strokeStyle = "rgba(180, 180, 195, 0.2)";
     ctx.lineWidth = 1;
-    ctx.strokeRect(28, 28, 210, 28);
+    ctx.strokeRect(28, 28, 270, 50);
 
     ctx.fillStyle = "#cfd4dc";
     ctx.font = '13px "Courier New", Courier, monospace';
     ctx.fillText("Move: WASD / Arrow Keys", 38, 46);
+    ctx.fillText(
+      `[F] Light: ${this.flashlightOn ? "ON" : "OFF"} (${Math.ceil(this.flashlightEnergy)}%)`,
+      38,
+      66
+    );
     ctx.restore();
   }
 }
@@ -590,7 +643,8 @@ class FlashlightSystem {
   render(ctx, game) {
     const lctx = this.lightCtx;
     const { width, height } = game;
-    const { x, y, facingAngle, flashlightEnergy } = this.player;
+    const { x, y, facingAngle, flashlightEnergy, flashlightOn } = this.player;
+    const isLightActive = flashlightOn && flashlightEnergy > 0;
 
     // 1. Fill offscreen layer with deep darkness
     lctx.globalCompositeOperation = "source-over";
@@ -611,7 +665,7 @@ class FlashlightSystem {
     lctx.fill();
 
     // Cone-shaped flashlight beam in front of the player
-    if (flashlightEnergy > 0) {
+    if (isLightActive) {
       const coneGrad = lctx.createRadialGradient(x, y, 10, x, y, this.beamRange);
       coneGrad.addColorStop(0, "rgba(255, 255, 255, 1)");
       coneGrad.addColorStop(0.55, "rgba(255, 255, 255, 0.65)");
@@ -635,7 +689,7 @@ class FlashlightSystem {
     ctx.drawImage(this.lightCanvas, 0, 0);
 
     // 4. Optional subtle warm tint inside the flashlight cone
-    if (flashlightEnergy > 0) {
+    if (isLightActive) {
       const tintGrad = ctx.createRadialGradient(x, y, 10, x, y, this.beamRange);
       tintGrad.addColorStop(0, "rgba(255, 240, 200, 0.12)");
       tintGrad.addColorStop(1, "rgba(255, 240, 200, 0)");
