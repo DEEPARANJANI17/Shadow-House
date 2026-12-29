@@ -925,13 +925,157 @@ class FlashlightSystem {
   }
 }
 
+/**
+ * Subtle horror atmosphere effects: moving shadows, flickering ceiling lights,
+ * occasional ghostly silhouettes (non-interruptive visual jump scares),
+ * and procedural Web Audio API sound effects.
+ */
+class HorrorEffectsSystem {
+  constructor(player) {
+    this.player = player;
+
+    this.movingShadows = [
+      { x: 180, y: 200, vx: 18, vy: 10, radius: 42 },
+      { x: 740, y: 380, vx: -14, vy: -12, radius: 48 }
+    ];
+
+    this.ceilingLights = [
+      { x: 480, y: 260, radius: 85, flickerTimer: 0, intensity: 0.14 },
+      { x: 140, y: 300, radius: 65, flickerTimer: 0, intensity: 0.1 }
+    ];
+
+    this.ghost = { active: false, x: 0, y: 0, alpha: 0, timer: 5 };
+
+    // Optional Web Audio API state
+    this.audioCtx = null;
+    this.footstepTimer = 0;
+    this.creakTimer = 8;
+  }
+
+  init() {
+    const unlockAudio = () => {
+      if (!this.audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) {
+          this.audioCtx = new AudioContext();
+        }
+      }
+      if (this.audioCtx && this.audioCtx.state === "suspended") {
+        this.audioCtx.resume();
+      }
+    };
+    window.addEventListener("keydown", unlockAudio, { once: true });
+    window.addEventListener("click", unlockAudio, { once: true });
+  }
+
+  playTone(freq, duration, type = "sine", volume = 0.03) {
+    if (!this.audioCtx) return;
+    const osc = this.audioCtx.createOscillator();
+    const gain = this.audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+    gain.gain.setValueAtTime(volume, this.audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(this.audioCtx.destination);
+    osc.start();
+    osc.stop(this.audioCtx.currentTime + duration);
+  }
+
+  update(dt, game) {
+    // Moving shadows
+    for (const s of this.movingShadows) {
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      if (s.x < 60 || s.x > game.width - 60) s.vx *= -1;
+      if (s.y < 60 || s.y > game.height - 60) s.vy *= -1;
+    }
+
+    // Flickering ceiling lights
+    for (const light of this.ceilingLights) {
+      light.flickerTimer -= dt;
+      if (light.flickerTimer <= 0) {
+        light.intensity = Math.random() < 0.25 ? 0.03 : 0.12 + Math.random() * 0.05;
+        light.flickerTimer = 0.12 + Math.random() * 0.4;
+      }
+    }
+
+    // Occasional ghostly silhouette (subtle visual jump scare)
+    this.ghost.timer -= dt;
+    if (!this.ghost.active && this.ghost.timer <= 0) {
+      this.ghost.active = true;
+      this.ghost.x = 120 + Math.random() * (game.width - 240);
+      this.ghost.y = 100 + Math.random() * (game.height - 200);
+      this.ghost.alpha = 0.35;
+      this.ghost.timer = 1.2;
+      this.playTone(110, 0.4, "triangle", 0.02);
+    } else if (this.ghost.active) {
+      this.ghost.alpha = Math.max(0, this.ghost.alpha - dt * 0.3);
+      if (this.ghost.timer <= 0) {
+        this.ghost.active = false;
+        this.ghost.timer = 7 + Math.random() * 8;
+      }
+    }
+
+    // Soft footsteps while moving
+    if (this.player.isMoving) {
+      this.footstepTimer -= dt;
+      if (this.footstepTimer <= 0) {
+        this.playTone(75 + Math.random() * 20, 0.06, "sine", 0.025);
+        this.footstepTimer = 0.32;
+      }
+    }
+
+    // Occasional faint door creak / electrical hum
+    this.creakTimer -= dt;
+    if (this.creakTimer <= 0) {
+      this.playTone(160 + Math.random() * 40, 0.35, "sawtooth", 0.008);
+      this.creakTimer = 9 + Math.random() * 8;
+    }
+  }
+
+  render(ctx) {
+    // Flickering ceiling lights
+    for (const light of this.ceilingLights) {
+      const grad = ctx.createRadialGradient(light.x, light.y, 4, light.x, light.y, light.radius);
+      grad.addColorStop(0, `rgba(210, 200, 170, ${light.intensity})`);
+      grad.addColorStop(1, "rgba(210, 200, 170, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(light.x, light.y, light.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Moving shadows
+    for (const s of this.movingShadows) {
+      ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Ghostly silhouette
+    if (this.ghost.active && this.ghost.alpha > 0.01) {
+      ctx.save();
+      ctx.fillStyle = `rgba(200, 215, 230, ${this.ghost.alpha})`;
+      ctx.beginPath();
+      ctx.arc(this.ghost.x, this.ghost.y - 10, 10, 0, Math.PI * 2);
+      ctx.ellipse(this.ghost.x, this.ghost.y + 8, 12, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+}
+
 window.addEventListener("DOMContentLoaded", () => {
   const game = new ShadowHouseGame("gameCanvas");
   const environment = new HauntedHouseEnvironment();
   const player = new Player(480, 540, environment);
+  const horrorEffects = new HorrorEffectsSystem(player);
   const flashlight = new FlashlightSystem(player);
 
   game.registerSystem(environment);
+  game.registerSystem(horrorEffects);
   game.registerSystem(player);
   game.registerSystem(flashlight);
 
