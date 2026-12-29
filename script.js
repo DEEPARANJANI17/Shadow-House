@@ -911,39 +911,68 @@ class Player {
 
     ctx.restore();
 
-    // Basic control instructions, flashlight status, and activated switches count
+    // Heads-Up Display (HUD)
     const switches = this.environment ? this.environment.switches : [];
     const activatedCount = switches.filter((s) => s.activated).length;
+    const allSwitchesActive = switches.length > 0 && activatedCount === switches.length;
+    const currentLevel = this.game ? this.game.currentLevel : 1;
+    const score = this.game ? this.game.score : 0;
+    const energyRatio = Math.max(0, Math.min(1, this.flashlightEnergy / this.maxFlashlightEnergy));
+
+    // Energy bar color: green -> yellow -> red
+    let barColor = "#4ec970";
+    if (energyRatio < 0.25) {
+      barColor = "#e05252";
+    } else if (energyRatio < 0.5) {
+      barColor = "#eab308";
+    }
 
     ctx.save();
-    ctx.fillStyle = "rgba(10, 10, 14, 0.72)";
-    ctx.fillRect(28, 28, 270, 90);
-    ctx.strokeStyle = "rgba(180, 180, 195, 0.2)";
+    ctx.fillStyle = "rgba(10, 10, 14, 0.76)";
+    ctx.fillRect(24, 24, 236, 112);
+    ctx.strokeStyle = "rgba(180, 180, 195, 0.22)";
     ctx.lineWidth = 1;
-    ctx.strokeRect(28, 28, 270, 90);
+    ctx.strokeRect(24, 24, 236, 112);
 
     ctx.fillStyle = "#cfd4dc";
-    ctx.font = '13px "Courier New", Courier, monospace';
-    ctx.fillText("Move: WASD / Arrow Keys", 38, 46);
+    ctx.font = '12px "Courier New", Courier, monospace';
+    ctx.fillText(`Level: ${currentLevel}   Score: ${score}`, 34, 42);
+
+    // Flashlight label + horizontal energy bar
     ctx.fillText(
-      `[F] Light: ${this.flashlightOn ? "ON" : "OFF"} (${Math.ceil(this.flashlightEnergy)}%)`,
-      38,
-      66
+      `Light [F]: ${this.flashlightOn ? "ON" : "OFF"} (${Math.ceil(this.flashlightEnergy)}%)`,
+      34,
+      62
     );
-    ctx.fillText(`Switches:${activatedCount}/${switches.length}`, 38, 86);
-    ctx.fillText(`Score: ${this.game ? this.game.score : 0}`, 38, 106);
+    ctx.fillStyle = "#1c1c24";
+    ctx.fillRect(34, 68, 210, 10);
+    ctx.fillStyle = barColor;
+    ctx.fillRect(34, 68, Math.round(210 * energyRatio), 10);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.2)";
+    ctx.strokeRect(34, 68, 210, 10);
+
+    ctx.fillStyle = "#cfd4dc";
+    ctx.fillText(`Switches: ${activatedCount}/${switches.length}`, 34, 96);
+    ctx.fillStyle = allSwitchesActive ? "#4ec970" : "#eab308";
+    ctx.fillText(
+      allSwitchesActive ? "Goal: Reach the Exit!" : "Goal: Activate Switches",
+      34,
+      116
+    );
+    ctx.fillStyle = "#8c96a4";
+    ctx.fillText("Move: WASD / Arrows", 34, 130);
 
     const nearbyStation = this.getNearbyRechargeStation();
     if (this.getNearbySwitch()) {
       ctx.fillStyle = "#4ec970";
-      ctx.fillText("[E] Activate Switch", 38, 134);
+      ctx.fillText("[E] Activate Switch", 34, 154);
     } else if (nearbyStation) {
       if (nearbyStation.cooldown > 0) {
         ctx.fillStyle = "#9aa5b1";
-        ctx.fillText(`Recharging... (${Math.ceil(nearbyStation.cooldown)}s)`, 38, 134);
+        ctx.fillText(`Recharging... (${Math.ceil(nearbyStation.cooldown)}s)`, 34, 154);
       } else {
         ctx.fillStyle = "#38bdf8";
-        ctx.fillText("[E] Recharge Flashlight", 38, 134);
+        ctx.fillText("[E] Recharge Flashlight", 34, 154);
       }
     }
     ctx.restore();
