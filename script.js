@@ -135,8 +135,244 @@ class ShadowHouseGame {
   }
 }
 
+/**
+ * Single-screen haunted house environment.
+ * Stores walls, doors, damagedFloors, and furniture in arrays
+ * for future collision detection and level transitions.
+ */
+class HauntedHouseEnvironment {
+  constructor() {
+    this.walls = [];
+    this.doors = [];
+    this.damagedFloors = [];
+    this.furniture = [];
+  }
+
+  init() {
+    this.buildLevel();
+  }
+
+  buildLevel() {
+    const wallThickness = 20;
+
+    // Outer walls (960 x 600)
+    this.walls = [
+      { x: 0, y: 0, w: 960, h: wallThickness }, // Top
+      { x: 0, y: 600 - wallThickness, w: 960, h: wallThickness }, // Bottom
+      { x: 0, y: 0, w: wallThickness, h: 600 }, // Left
+      { x: 960 - wallThickness, y: 0, w: wallThickness, h: 600 }, // Right
+
+      // Internal walls forming rooms & dark corridors
+      // Top-left room (Study)
+      { x: 20, y: 210, w: 170, h: 16 },
+      { x: 260, y: 210, w: 80, h: 16 },
+      { x: 324, y: 20, w: 16, h: 190 },
+
+      // Top-right room (Bedroom)
+      { x: 600, y: 20, w: 16, h: 130 },
+      { x: 600, y: 210, w: 120, h: 16 },
+      { x: 790, y: 210, w: 150, h: 16 },
+
+      // Bottom-left room (Living Room)
+      { x: 20, y: 360, w: 120, h: 16 },
+      { x: 210, y: 360, w: 130, h: 16 },
+      { x: 324, y: 360, w: 16, h: 220 },
+
+      // Bottom-right room (Dining / Storage)
+      { x: 600, y: 360, w: 16, h: 120 },
+      { x: 600, y: 540, w: 16, h: 40 },
+      { x: 600, y: 360, w: 150, h: 16 },
+      { x: 820, y: 360, w: 120, h: 16 }
+    ];
+
+    // Wooden doors placed in room openings
+    this.doors = [
+      { x: 190, y: 212, w: 70, h: 12, orientation: "horizontal", isOpen: false, locked: false },
+      { x: 720, y: 212, w: 70, h: 12, orientation: "horizontal", isOpen: false, locked: true },
+      { x: 140, y: 362, w: 70, h: 12, orientation: "horizontal", isOpen: false, locked: false },
+      { x: 750, y: 362, w: 70, h: 12, orientation: "horizontal", isOpen: false, locked: false },
+      { x: 602, y: 480, w: 12, h: 60, orientation: "vertical", isOpen: false, locked: false }
+    ];
+
+    // Damaged floor patches (cracks, missing planks, dark stains)
+    this.damagedFloors = [
+      { x: 110, y: 95, w: 58, h: 36, type: "broken_planks" },
+      { x: 430, y: 270, w: 85, h: 42, type: "cracked_stone" },
+      { x: 510, y: 110, w: 48, h: 48, type: "dark_stain" },
+      { x: 210, y: 465, w: 64, h: 40, type: "broken_planks" },
+      { x: 760, y: 455, w: 70, h: 45, type: "cracked_stone" },
+      { x: 690, y: 120, w: 52, h: 38, type: "dark_stain" }
+    ];
+
+    // Abandoned furniture (solid = true for future collision detection)
+    this.furniture = [
+      // Study (top-left)
+      { type: "bookshelf", x: 36, y: 32, w: 120, h: 28, solid: true },
+      { type: "desk", x: 210, y: 80, w: 84, h: 48, solid: true },
+      { type: "chair", x: 238, y: 138, w: 28, h: 28, solid: true },
+
+      // Bedroom (top-right)
+      { type: "bed", x: 810, y: 42, w: 110, h: 68, solid: true },
+      { type: "cabinet", x: 632, y: 34, w: 54, h: 32, solid: true },
+
+      // Living Room (bottom-left)
+      { type: "table", x: 120, y: 450, w: 76, h: 52, solid: true },
+      { type: "chair", x: 92, y: 462, w: 24, h: 26, solid: true },
+      { type: "sofa", x: 36, y: 520, w: 115, h: 38, solid: true },
+
+      // Dining / Storage (bottom-right)
+      { type: "table", x: 720, y: 460, w: 96, h: 54, solid: true },
+      { type: "crate", x: 865, y: 515, w: 46, h: 46, solid: true },
+      { type: "crate", x: 872, y: 462, w: 38, h: 38, solid: true },
+
+      // Central corridor debris
+      { type: "crate", x: 455, y: 50, w: 40, h: 40, solid: true }
+    ];
+  }
+
+  render(ctx, game) {
+    this.renderFloor(ctx, game.width, game.height);
+    this.renderDamagedFloors(ctx);
+    this.renderFurniture(ctx);
+    this.renderDoors(ctx);
+    this.renderWalls(ctx);
+  }
+
+  renderFloor(ctx, width, height) {
+    // Dark wooden/stone floor base
+    ctx.fillStyle = "#101015";
+    ctx.fillRect(0, 0, width, height);
+
+    // Subtle floorboards pattern
+    ctx.strokeStyle = "#191921";
+    ctx.lineWidth = 1;
+    const plankHeight = 30;
+    for (let y = 0; y < height; y += plankHeight) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
+    }
+
+    // Dark corridor shadow overlay in the center hallway
+    ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+    ctx.fillRect(340, 20, 260, 560);
+  }
+
+  renderDamagedFloors(ctx) {
+    for (const patch of this.damagedFloors) {
+      if (patch.type === "broken_planks") {
+        ctx.fillStyle = "#08080b";
+        ctx.fillRect(patch.x, patch.y, patch.w, patch.h);
+
+        ctx.strokeStyle = "#2b1d14";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(patch.x, patch.y, patch.w, patch.h);
+
+        // Jagged crack lines
+        ctx.strokeStyle = "#1c1410";
+        ctx.beginPath();
+        ctx.moveTo(patch.x + 6, patch.y + 6);
+        ctx.lineTo(patch.x + patch.w * 0.5, patch.y + patch.h * 0.6);
+        ctx.lineTo(patch.x + patch.w - 8, patch.y + patch.h - 6);
+        ctx.stroke();
+      } else if (patch.type === "cracked_stone") {
+        ctx.fillStyle = "#18181f";
+        ctx.fillRect(patch.x, patch.y, patch.w, patch.h);
+
+        ctx.strokeStyle = "#070709";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(patch.x + 8, patch.y + 4);
+        ctx.lineTo(patch.x + patch.w * 0.45, patch.y + patch.h * 0.5);
+        ctx.lineTo(patch.x + patch.w * 0.75, patch.y + patch.h - 5);
+        ctx.moveTo(patch.x + patch.w * 0.45, patch.y + patch.h * 0.5);
+        ctx.lineTo(patch.x + patch.w - 6, patch.y + 10);
+        ctx.stroke();
+      } else {
+        // Dark stain
+        ctx.fillStyle = "rgba(18, 10, 10, 0.75)";
+        ctx.beginPath();
+        ctx.ellipse(
+          patch.x + patch.w / 2,
+          patch.y + patch.h / 2,
+          patch.w / 2,
+          patch.h / 2,
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
+    }
+  }
+
+  renderFurniture(ctx) {
+    for (const item of this.furniture) {
+      // Base dark brown/grey fill
+      if (item.type === "sofa" || item.type === "bed") {
+        ctx.fillStyle = "#262228";
+      } else {
+        ctx.fillStyle = "#2b1d14";
+      }
+      ctx.fillRect(item.x, item.y, item.w, item.h);
+
+      // Subtle dark outline
+      ctx.strokeStyle = "#120c08";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(item.x, item.y, item.w, item.h);
+
+      // Detail lines
+      ctx.strokeStyle = "#3d281c";
+      ctx.lineWidth = 1;
+      if (item.type === "bookshelf" || item.type === "cabinet") {
+        ctx.strokeRect(item.x + 4, item.y + 4, item.w - 8, item.h - 8);
+      } else if (item.type === "crate") {
+        ctx.beginPath();
+        ctx.moveTo(item.x + 2, item.y + 2);
+        ctx.lineTo(item.x + item.w - 2, item.y + item.h - 2);
+        ctx.stroke();
+      } else if (item.type === "bed") {
+        ctx.fillStyle = "#33333d";
+        ctx.fillRect(item.x + 6, item.y + 6, 26, item.h - 12);
+      }
+    }
+  }
+
+  renderDoors(ctx) {
+    for (const door of this.doors) {
+      ctx.fillStyle = door.locked ? "#3a2216" : "#4d3324";
+      ctx.fillRect(door.x, door.y, door.w, door.h);
+
+      ctx.strokeStyle = "#1f140e";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(door.x, door.y, door.w, door.h);
+
+      // Door handle
+      ctx.fillStyle = "#6e6e7a";
+      const handleX = door.orientation === "horizontal" ? door.x + door.w - 10 : door.x + 4;
+      const handleY = door.orientation === "horizontal" ? door.y + 4 : door.y + door.h - 10;
+      ctx.fillRect(handleX, handleY, 4, 4);
+    }
+  }
+
+  renderWalls(ctx) {
+    for (const wall of this.walls) {
+      ctx.fillStyle = "#1e1e26";
+      ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+
+      ctx.strokeStyle = "#0b0b0f";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(wall.x, wall.y, wall.w, wall.h);
+    }
+  }
+}
+
 window.addEventListener("DOMContentLoaded", () => {
   const game = new ShadowHouseGame("gameCanvas");
+  const environment = new HauntedHouseEnvironment();
+  game.registerSystem(environment);
+
   game.init();
   game.start();
 });
